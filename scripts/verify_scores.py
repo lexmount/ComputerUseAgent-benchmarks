@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Independent 1-second auditor: recompute all 6 benchmark scores directly
-from the 1,387 per-task result.json files in this repository.
+"""Independent 1-second auditor: recompute all Computer-Use (OSWorld 2.1) and
+Browser Agent (6-benchmark) scores directly from the per-task result.json files
+in this repository.
 """
 from __future__ import annotations
 
@@ -19,11 +20,75 @@ def load_results(bench: str) -> list[dict]:
     return out
 
 
+def verify_osworld21(master: dict) -> tuple[int, int]:
+    rows = load_results("osworld-2.1")
+    n = len(rows)
+    shots = sum(1 for r in rows if (ROOT / "osworld-2.1" / "results" / r["task_id"] / "final.jpg").exists())
+    exp = master["cua_benchmarks"]["osworld-2.1"]
+
+    # Recompute all 3 transparent score views directly from per-task result.json provenance
+    def calc_view(mode: str) -> dict:
+        off, onl = [], []
+        for r in rows:
+            pr = r["provenance"]
+            s0 = float(pr["single_pass_score"])
+            s1 = pr.get("decongestion_rerun_score")
+            if mode == "single_pass_raw":
+                val = s0
+            elif mode == "decongestion_unconditional":
+                val = float(s1) if s1 is not None else s0
+            elif mode == "decongestion_best_of_two":
+                val = max(s0, float(s1)) if s1 is not None else s0
+                assert abs(val - float(r["score"])) <= 1e-5, f"score mismatch on {r['task_id']}"
+            else:
+                raise ValueError(mode)
+            (off if r["split"] == "offline" else onl).append(val)
+        assert len(off) == 82 and len(onl) == 26
+        return {
+            "offline_partial_pct": round(100.0 * sum(off) / 82, 2),
+            "offline_binary_pct": round(100.0 * sum(1 for x in off if x >= 0.9999) / 82, 2),
+            "online_partial_pct": round(100.0 * sum(onl) / 26, 2),
+            "online_binary_pct": round(100.0 * sum(1 for x in onl if x >= 0.9999) / 26, 2),
+            "full_partial_pct": round(100.0 * (sum(off) + sum(onl)) / 108, 2),
+            "full_binary_pct": round(100.0 * sum(1 for x in off + onl if x >= 0.9999) / 108, 2),
+        }
+
+    print("\n=== Lexmount CUA V16.1 (62ec880) — Computer-Use Benchmarks ===")
+    print(f"{'Benchmark / View':32s} | {'Tasks':>5s} | {'Offline 82':>15s} | {'Online 26':>15s} | {'Full 108':>15s} | {'Shots':>5s} | Status")
+    print("-" * 106)
+    for mode, label in [
+        ("single_pass_raw", "OSWorld 2.1 (Raw Single-Pass)"),
+        ("decongestion_unconditional", "OSWorld 2.1 (Strict Uncond)"),
+        ("decongestion_best_of_two", "OSWorld 2.1 (Best-of-2 Headline)"),
+    ]:
+        got = calc_view(mode)
+        want = exp["score_views"][mode]
+        ok = n == exp["total_tasks"] and all(abs(got[k] - want[k]) <= 0.01 for k in want)
+        status = "PASS" if ok else "MISMATCH"
+        print(
+            f"{label:32s} | {n:5d} | "
+            f"{got['offline_partial_pct']:6.2f}%/{got['offline_binary_pct']:5.2f}% | "
+            f"{got['online_partial_pct']:6.2f}%/{got['online_binary_pct']:5.2f}% | "
+            f"{got['full_partial_pct']:6.2f}%/{got['full_binary_pct']:5.2f}% | "
+            f"{shots:5d} | {status}"
+        )
+        if not ok:
+            print("  MISMATCH:", got, "vs", want)
+            sys.exit(1)
+    return n, shots
+
+
 def verify() -> None:
     master = json.loads((ROOT / "summary.json").read_text(encoding="utf-8"))
     total_tasks = 0
     total_shots = 0
 
+    if "cua_benchmarks" in master and "osworld-2.1" in master["cua_benchmarks"]:
+        cua_n, cua_s = verify_osworld21(master)
+        total_tasks += cua_n
+        total_shots += cua_s
+
+    print("\n=== Lexmount Browser Agent v2 (e26c48d2) — Web & Browser Benchmarks ===")
     print(f"{'Benchmark':22s} | {'Tasks':>5s} | {'All Executed':>14s} | {'Evaluable':>14s} | {'Shots':>5s} | Status")
     print("-" * 82)
 
@@ -68,7 +133,7 @@ def verify() -> None:
             sys.exit(1)
 
     print("-" * 82)
-    print(f"Verified {total_tasks} tasks and {total_shots} final screenshots across 6 benchmarks: ALL PASSED!")
+    print(f"Verified {total_tasks} tasks and {total_shots} final screenshots across 7 benchmarks: ALL PASSED!")
 
 
 if __name__ == "__main__":
