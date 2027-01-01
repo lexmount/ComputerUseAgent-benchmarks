@@ -4,10 +4,10 @@
 
 本仓库完整公开 **Lexmount CUA**（通用桌面 Computer-Use Agent）与 **Lexmount Browser Agent v2** 的逐题执行轨迹、官方评估器/裁判裁决、Token 与成本账单及终态截图，供社区研究者与开发者进行完全透明的复现与独立审计：
 
-1. **Lexmount CUA V16.1**（冻结提交 `62ec880b`，分支 `dev/cua-v16-clean`，执行模型 `deepseek-v4.1-flash-1214` · `reasoning_effort=high`）在 **OSWorld 2.1（108/108 全集：82 题 Offline + 26 题 Online）** 上的全量轨迹与三口径审计账单；**OSWorld-Verified（360 题）** 正在全量评测中，完结后同步开源。
+1. **Lexmount CUA V16.1**（冻结提交 `62ec880b`，分支 `dev/cua-v16-clean`，执行模型 `deepseek-v4.1-flash-1214` · `reasoning_effort=high`）在 **OSWorld 2.1（108/108 全集：82 题 Offline + 26 题 Online）** 与 **OSWorld-Verified（360 题）** 上的全量轨迹与审计账单。
 2. **Lexmount Browser Agent v2**（冻结提交 `e26c48d2`，分支 `converted-to-js`，执行模型 `deepseek-v4.1-flash` · `reasoning_effort=high`）在 **6 大公网与桌面浏览器基准（总计 1,387 题）** 上的全量执行轨迹。
 
-本仓库内全部 **1,495 题** 的 `result.json`、`trajectory.txt`、`final.jpg` 与对外发布的公开评测报告数值 **100% 逐题一致**；克隆后直接运行 `python3 scripts/verify_scores.py`，可在 1 秒内基于原始单题文件独立重算并核验全部 7 项基准得分（含 OSWorld 2.1 全部三种口径）。
+本仓库内全部 **1,855 题** 的 `result.json`、`trajectory.txt`、`final.jpg` 与对外发布的公开评测报告数值 **100% 逐题一致**；克隆后直接运行 `python3 scripts/verify_scores.py`，可在 1 秒内基于原始单题文件独立重算并核验全部 8 项基准得分（含 OSWorld 2.1 全部三种口径）。
 
 ---
 
@@ -40,7 +40,15 @@ python3 scripts/verify_scores.py
 - **效率与成本**：均回合 **151.3 步**（中位 `141.5`）、纯执行均耗时 **28.4 分钟**（人类中位 `96 分钟`）、KV 缓存命中率 **97.55%**、标准挂牌价单题仅 **$0.332**（闲时 5 折 **$0.166**，108 题总计仅 `$35.89` 标准价 / `$17.95` 闲时价）。
 - **完整复现指南与逐题轨迹**：[`osworld-2.1/README.md`](osworld-2.1/README.md) · [`osworld-2.1/run_summary.json`](osworld-2.1/run_summary.json) · [`osworld-2.1/results/`](osworld-2.1/results)（收录全部 108 题 `result.json`、`trajectory.txt` 与 108 张 `final.jpg` 终态截图）。
 
-> **OSWorld-Verified（360 题）**：V16.1（`62ec880`）正在官方原版 `xlang-ai/OSWorld@ecd798ee` 上执行全量 360 题评测，完结后将在 `osworld-verified/` 下开源全部 360 题轨迹并同步纳入 `verify_scores.py`。
+### OSWorld-Verified（360 题全集 · 官方原版 `xlang-ai/OSWorld@ecd798ee`）
+
+<p align="center">
+  <img src="osworld-verified/chart.svg" alt="Lexmount CUA V16.1 OSWorld-Verified 360 分域成绩" width="100%">
+</p>
+
+- **固定 360 分母主分**：**81.35%**（`292.84/360`，完全满分 `284` 题）；**有效出分均分（`355/360`）**：**82.49%**（`5` 题纯基建/外网 `score=null`）；**严格 ≤100 主步截断分**：**79.96%**。
+- **效率与成本**：均回合 **42.8 步**（中位 `36.0`）、纯执行均耗时 **5.93 分钟**（中位 `4.69` 分钟）、KV 缓存命中率 **95.80%**、标准挂牌价单题 **$0.0710**（闲时 5 折 **$0.0355**）。
+- **完整轨迹与截图**：[`osworld-verified/README.md`](osworld-verified/README.md) · [`osworld-verified/run_summary.json`](osworld-verified/run_summary.json) · [`osworld-verified/results/`](osworld-verified/results)（收录 360 题 `result.json`、`trajectory.txt` 及 `353` 张 `final.jpg`）。
 
 ---
 

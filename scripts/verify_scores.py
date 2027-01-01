@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Independent 1-second auditor: recompute all Computer-Use (OSWorld 2.1) and
-Browser Agent (6-benchmark) scores directly from the per-task result.json files
-in this repository.
+"""Independent 1-second auditor: recompute all Computer-Use (OSWorld 2.1 +
+OSWorld-Verified 360) and Browser Agent (6-benchmark) scores directly from the
+per-task result.json files in this repository.
 """
 from __future__ import annotations
 
@@ -26,7 +26,6 @@ def verify_osworld21(master: dict) -> tuple[int, int]:
     shots = sum(1 for r in rows if (ROOT / "osworld-2.1" / "results" / r["task_id"] / "final.jpg").exists())
     exp = master["cua_benchmarks"]["osworld-2.1"]
 
-    # Recompute all 3 transparent score views directly from per-task result.json provenance
     def calc_view(mode: str) -> dict:
         off, onl = [], []
         for r in rows:
@@ -54,8 +53,8 @@ def verify_osworld21(master: dict) -> tuple[int, int]:
         }
 
     print("\n=== Lexmount CUA V16.1 (62ec880) — Computer-Use Benchmarks ===")
-    print(f"{'Benchmark / View':32s} | {'Tasks':>5s} | {'Offline 82':>15s} | {'Online 26':>15s} | {'Full 108':>15s} | {'Shots':>5s} | Status")
-    print("-" * 106)
+    print(f"{'Benchmark / View':34s} | {'Tasks':>5s} | {'Primary / Offline':>17s} | {'Scored / Online':>17s} | {'Full / <=100':>15s} | {'Shots':>5s} | Status")
+    print("-" * 114)
     for mode, label in [
         ("single_pass_raw", "OSWorld 2.1 (Raw Single-Pass)"),
         ("decongestion_unconditional", "OSWorld 2.1 (Strict Uncond)"),
@@ -66,15 +65,47 @@ def verify_osworld21(master: dict) -> tuple[int, int]:
         ok = n == exp["total_tasks"] and all(abs(got[k] - want[k]) <= 0.01 for k in want)
         status = "PASS" if ok else "MISMATCH"
         print(
-            f"{label:32s} | {n:5d} | "
-            f"{got['offline_partial_pct']:6.2f}%/{got['offline_binary_pct']:5.2f}% | "
-            f"{got['online_partial_pct']:6.2f}%/{got['online_binary_pct']:5.2f}% | "
+            f"{label:34s} | {n:5d} | "
+            f"{got['offline_partial_pct']:7.2f}% / {got['offline_binary_pct']:5.2f}% | "
+            f"{got['online_partial_pct']:7.2f}% / {got['online_binary_pct']:5.2f}% | "
             f"{got['full_partial_pct']:6.2f}%/{got['full_binary_pct']:5.2f}% | "
             f"{shots:5d} | {status}"
         )
         if not ok:
             print("  MISMATCH:", got, "vs", want)
             sys.exit(1)
+    return n, shots
+
+
+def verify_osworld_verified(master: dict) -> tuple[int, int]:
+    rows = load_results("osworld-verified")
+    n = len(rows)
+    shots = sum(1 for r in rows if (ROOT / "osworld-verified" / "results" / r["task_id"] / "final.jpg").exists())
+    exp = master["cua_benchmarks"]["osworld-verified"]
+    scored_rows = [r for r in rows if isinstance(r.get("score"), (int, float))]
+    score_sum = sum(float(r["score"]) for r in scored_rows)
+    fixed_pct = round(score_sum / n * 100.0, 2)
+    scored_pct = round(score_sum / len(scored_rows) * 100.0, 2)
+    c100_sum = sum(float(r["score"]) for r in scored_rows if (r.get("metrics") or {}).get("turns", 0) <= 100)
+    c100_pct = round(c100_sum / n * 100.0, 2)
+    ok = (
+        n == exp["total_tasks"]
+        and len(scored_rows) == exp["scored_tasks"]
+        and abs(fixed_pct - exp["fixed_360_pct"]) <= 0.01
+        and abs(scored_pct - exp["scored_only_pct"]) <= 0.01
+        and abs(c100_pct - exp["cutoff_100_steps_pct"]) <= 0.01
+    )
+    status = "PASS" if ok else "MISMATCH"
+    print(
+        f"{'OSWorld-Verified (360 Fixed)':34s} | {n:5d} | "
+        f"{fixed_pct:16.2f}% | "
+        f"{scored_pct:10.2f}% ({len(scored_rows)}) | "
+        f"<=100: {c100_pct:6.2f}% | "
+        f"{shots:5d} | {status}"
+    )
+    if not ok:
+        print("  MISMATCH:", fixed_pct, scored_pct, c100_pct, "vs", exp)
+        sys.exit(1)
     return n, shots
 
 
@@ -87,6 +118,11 @@ def verify() -> None:
         cua_n, cua_s = verify_osworld21(master)
         total_tasks += cua_n
         total_shots += cua_s
+
+    if "cua_benchmarks" in master and "osworld-verified" in master["cua_benchmarks"]:
+        ov_n, ov_s = verify_osworld_verified(master)
+        total_tasks += ov_n
+        total_shots += ov_s
 
     print("\n=== Lexmount Browser Agent v2 (e26c48d2) — Web & Browser Benchmarks ===")
     print(f"{'Benchmark':22s} | {'Tasks':>5s} | {'All Executed':>14s} | {'Evaluable':>14s} | {'Shots':>5s} | Status")
@@ -133,7 +169,7 @@ def verify() -> None:
             sys.exit(1)
 
     print("-" * 82)
-    print(f"Verified {total_tasks} tasks and {total_shots} final screenshots across 7 benchmarks: ALL PASSED!")
+    print(f"Verified {total_tasks} tasks and {total_shots} final screenshots across 8 benchmarks: ALL PASSED!")
 
 
 if __name__ == "__main__":
